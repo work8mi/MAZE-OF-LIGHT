@@ -104,11 +104,38 @@ function updateLens() {
     ctx.drawImage(layer,120-x*60,120-y*60,width,height)
   }
 }
-function paint() {
+function guide({blocked=false, missed=false}={}) {
+  const target=$('target')
+  let message='按住小英雄，沿通道拖到金星'
+  if(missed) message='点击不会移动，按住小英雄拖动'
+  else if(blocked) message='移回小英雄身上，再沿通道拖动'
+  else if(pointer) message='保持按住，沿通道拖到金星'
+  else if(player.steps) message='再次按住小英雄，继续拖动'
+  if($('instruction').textContent!==message) $('instruction').textContent=message
+  $('guide').classList.toggle('attention',missed||blocked)
+  ink.classList.toggle('dragging',!!pointer)
+  target.hidden=state.mode!=='play' || (!!pointer && !blocked)
+  if(target.hidden) return
+  const x=player.position%board.cols, y=Math.floor(player.position/board.cols)
+  target.style.width=100/board.cols+'%'
+  target.style.left=100*(x+.5)/board.cols+'%'
+  target.style.top=100*(y+.5)/board.rows+'%'
+  // Only demonstrate the start's single open passage. Never reveal later turns.
+  const gesture=$('gesture')
+  gesture.toggleAttribute('hidden',!!pointer || !!player.steps || state.hint || state.answer)
+  if(missed) {
+    for(const animation of gesture.getAnimations()) animation.currentTime=0
+  }
+  const distance=ink.clientWidth/board.cols*.83+'px'
+  gesture.style.setProperty('--dx',board.next[0]===1?distance:'0px')
+  gesture.style.setProperty('--dy',board.next[0]===1?'0px':distance)
+}
+function paint(missed=false) {
   view.draw(state.answer,state.hint)
   $('steps').textContent=player.steps
   updateLens()
   const blocked=pointer && cell(pointer.pos)!==player.position
+  guide({blocked,missed})
   $('stroke').classList.toggle('blocked',!!blocked)
   $('stroke').textContent=blocked?'回到英雄处':player.oneStroke?'✦ 一笔挑战':'普通闯关'
   $('undo').disabled=!player.steps
@@ -162,6 +189,7 @@ $('answer').onclick=()=>{state.answer=!state.answer;state.help=true;paint()}
 function resume() {
   state.mode='play'
   if (state.running) state.since=performance.now()
+  guide()
 }
 function pause() {
   if (state.mode!=='play') return
@@ -221,9 +249,13 @@ function cell({x,y}) {
 ink.onpointerdown=e=>{
   if(pointer||state.mode!=='play'||e.button!==0) return
   const pos=locationOnBoard(e)
-  if(cell(pos)!==player.position) return
+  if(cell(pos)!==player.position) {
+    guide({missed:true})
+    return
+  }
   ink.setPointerCapture(e.pointerId)
-  pointer={id:e.pointerId,pos,touch:e.pointerType==='touch'}
+  pointer={id:e.pointerId,pos,touch:e.pointerType==='touch',moved:false}
+  guide()
   updateLens()
   state.since??=performance.now()
 }
@@ -242,6 +274,7 @@ function trace(to) {
     const ty=y===endY?Infinity:(y+(sy>0)-from.y)/dy
     if(tx<ty) x+=sx
     else y+=sy
+    pointer.moved=true
     if(!player.move(cell({x,y}))) {tone(148);return}
     state.hint=false
     if(player.position===board.goal) {win();return}
@@ -260,15 +293,19 @@ function drag(e) {
     if(pointer && before!==player.steps) tone(410+player.steps%5*36,.052)
   }
 }
-ink.onpointermove=drag
+ink.onpointermove=e=>{
+  if(pointer) drag(e)
+  else if(e.pointerType==='mouse') ink.classList.toggle('ready',cell(locationOnBoard(e))===player.position)
+}
 function release(e) {
   if(pointer?.id!==e.pointerId) return
   if(e.type==='pointerup') drag(e)
   if(!pointer) return
+  const tapped=e.type==='pointerup' && !pointer.moved
   pointer=null
   $('lens').hidden=true
   player.interrupt()
-  paint()
+  paint(tapped)
 }
 ink.onpointerup=ink.onpointercancel=ink.onlostpointercapture=release
 ink.oncontextmenu=e=>e.preventDefault()

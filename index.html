@@ -31,12 +31,24 @@
     <button class="round" id="back" aria-label="返回首页"><i data-icon="home"></i></button>
     <b id="level"></b>
     <select id="difficulty" aria-label="切换难度"></select>
+    <p id="guide" role="status">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <g id="hand" fill="#fff5d5" stroke="#151e44" stroke-width="2" stroke-linejoin="round">
+          <path d="M11 16V4a2.4 2.4 0 0 1 4.8 0v7a2.5 2.5 0 0 1 4.8 1 2.5 2.5 0 0 1 4.7 1.5A2.4 2.4 0 0 1 30 15v4c0 4-3 7-4 10H13c0-4-7-8-9-12-1.5-3 1.6-5.2 4-3Z"/>
+          <path d="M16 10v5m4.7-3v4m4.6-3v4" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <span id="instruction"></span>
+    </p>
     <button class="round" id="pause" aria-label="暂停"><i data-icon="pause"></i></button>
   </header>
   <div id="arena">
     <div id="board">
       <canvas id="walls"></canvas>
-      <canvas id="ink" aria-label="按住小英雄，沿通道拖到金星"></canvas>
+      <canvas id="ink" aria-label="光之迷宫" aria-describedby="instruction"></canvas>
+      <div id="target" aria-hidden="true">
+        <svg id="gesture" viewBox="0 0 32 32"><use href="#hand"/></svg>
+      </div>
       <b class="flag">START</b><b class="flag end">GOAL</b>
     </div>
   </div>
