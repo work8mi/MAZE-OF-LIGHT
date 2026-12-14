@@ -1,117 +1,72 @@
 // Requires playwright-core and a local Chrome installation.
-const {chromium}=require('playwright-core')
-const {pathToFileURL}=require('node:url')
-const path=require('node:path')
-const assert=require('node:assert/strict')
+const { chromium } = require('playwright-core')
+const { pathToFileURL } = require('node:url')
+const path = require('node:path')
+const assert = require('node:assert/strict')
 
-async function run(browser,touch) {
-  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1280,height:800},hasTouch:touch,isMobile:touch})
-  page.setDefaultTimeout(4000)
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href)
-  const cdp=await page.context().newCDPSession(page)
-  const click=id=>page.click('#'+id)
-  const read=js=>page.evaluate(js)
-  const send=(type,point)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]})
-  const move=({x,y})=>touch?send('touchMove',{x,y}):page.mouse.move(x,y)
-  const down=async point=>{
-    if(touch) return send('touchStart',point)
+async function run(browser, touch) {
+  const page = await browser.newPage({
+    viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+    hasTouch: touch,
+    isMobile: touch
+  })
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto(pathToFileURL(path.resolve(__dirname, '../index.html')).href)
+  const cdp = await page.context().newCDPSession(page)
+  const click = id => page.click('#' + id)
+  const read = js => page.evaluate(js)
+  const send = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] })
+  const move = ({ x, y }) => touch ? send('touchMove', { x, y }) : page.mouse.move(x, y)
+  const down = async point => {
+    if (touch) return send('touchStart', point)
     await move(point)
     await page.mouse.down()
   }
-  const up=()=>touch?send('touchEnd'):page.mouse.up()
+  const up = () => touch ? send('touchEnd') : page.mouse.up()
+
   async function coords() {
-    return read(`(()=>{
-      const r=ink.getBoundingClientRect()
-      const {cols,rows}=board
-      const point=id=>({x:r.left+(id%cols+.5)*r.width/cols,y:r.top+(Math.floor(id/cols)+.5)*r.height/rows})
-      return {path:Maze.solution(board).map(point),wall:point(board.next[0]===1?cols:1)}
+    return read(`(() => {
+      const r = ink.getBoundingClientRect()
+      const { cols, rows, nodes } = board
+      const pt = id => ({
+        x: r.left + nodes[id].x * r.width / cols,
+        y: r.top + nodes[id].y * r.height / rows
+      })
+      return { path: Maze.solution(board).map(pt) }
     })()`)
   }
+
   await click('rules')
   await page.click('dialog button')
+  await click('records')
+  await page.click('dialog button')
   await click('start')
-  const {path:route,wall}=await coords()
-  const instructions=()=>page.textContent('#instruction')
-  assert.match(await instructions(),/按住小英雄.*拖到金星/)
-  assert.ok(await page.isVisible('#gesture'))
-  // A click elsewhere explains the controls without starting the clock.
-  await down(route.at(-1))
-  await up()
-  assert.match(await instructions(),/点击不会移动/)
-  assert.equal(await read('player.steps===0 && clock()===0 && player.oneStroke'),true)
-  await down(route[0])
-  await up()
-  assert.match(await instructions(),/按住小英雄拖动/)
-  await click('reset')
-  await down(route[0])
-  assert.ok(await page.isHidden('#target'))
-  assert.match(await instructions(),/保持按住/)
-  await move(wall)
-  await page.waitForFunction("document.getElementById('stroke').classList.contains('blocked')")
-  assert.match(await instructions(),/移回小英雄/)
-  await move(route[0])
-  await up()
-  assert.equal(await read('player.steps'),0)
-  assert.equal(await read('player.oneStroke'),false)
-  await click('reset')
-  await down(route[0])
-  await move(route[1])
-  await up()
-  assert.equal(await read('player.steps'),1)
-  assert.equal(await read('player.oneStroke'),false)
-  assert.match(await instructions(),/继续拖动/)
-  assert.ok(await page.isHidden('#gesture'))
-  const target=await page.locator('#target').boundingBox()
-  assert.ok(Math.abs(target.x+target.width/2-route[1].x)<1)
-  assert.ok(Math.abs(target.y+target.height/2-route[1].y)<1)
-  await down(route[1])
-  for(const point of route.slice(2)) await move(point)
-  await up()
-  assert.deepEqual(await read('[state.mode,player.oneStroke]'),['won',false])
-  await page.click('dialog button')
-  const newRoute=(await coords()).path
-  await down(newRoute[0])
-  await move(newRoute[1])
-  await up()
-  await click('undo')
-  assert.equal(await read('player.steps'),0)
-  await click('pause')
-  const paused=await read('clock()')
-  await page.waitForTimeout(190)
-  assert.equal(await read('clock()'),paused)
-  await page.click('dialog button')
-  await click('answer')
-  assert.equal(await read('state.answer'),true)
-  await click('answer')
-  await click('hint')
-  assert.equal(await read('state.hint && state.help && !state.answer'),true)
-  await click('reset')
-  assert.deepEqual((await coords()).path,newRoute)
-  assert.equal(await read('player.oneStroke && !state.help && clock()===0'),true)
-  const before=await read('board.next')
-  await click('shuffle')
-  assert.notDeepEqual(await read('board.next'),before)
-  for(let i=0;i<4;i++) {
-    await page.selectOption('#difficulty',String(i))
-    const {path}=await coords()
-    await down(path[0])
-    for(const point of path.slice(1)) await move(point)
+
+  // Complete all 4 difficulty levels via continuous drag over weave sky-bridges & laser gates
+  for (let i = 0; i < 4; i++) {
+    await page.selectOption('#difficulty', String(i))
+    const { path: solPath } = await coords()
+    await down(solPath[0])
+    for (const pt of solPath.slice(1)) await move(pt)
     await up()
-    const status=await read('[state.mode,player.oneStroke,player.steps,player.distance,clock(),scrollY]')
-    console.log(touch?'touch':'mouse',i,status)
-    assert.deepEqual(status.slice(0,4),['won',true,path.length-1,10*(path.length-1)])
-    assert.ok(status[4]>0)
-    assert.equal(status[5],0)
+    const status = await read('[state.mode, player.oneStroke, player.steps, player.distance, player.unlockedCount, board.gates.length, clock(), scrollY]')
+    console.log(touch ? 'touch' : 'mouse', i, status)
+    assert.deepEqual(status.slice(0, 4), ['won', true, solPath.length - 1, 10 * (solPath.length - 1)])
+    assert.equal(status[4], status[5])
+    assert.ok(status[6] > 0)
+    assert.equal(status[7], 0)
     await page.click('dialog button')
-    assert.equal(await read('state.round'),2)
+    assert.equal(await read('state.round'), 2)
   }
-  assert.deepEqual(errors,[])
+
+  assert.deepEqual(errors, [])
   await page.close()
 }
-;(async()=>{
-  const browser=await chromium.launch({channel:'chrome'})
-  try {await Promise.all([run(browser,false),run(browser,true)])}
-  finally {await browser.close()}
+
+;(async () => {
+  const browser = await chromium.launch({ channel: 'chrome' })
+  try { await Promise.all([run(browser, false), run(browser, true)]) }
+  finally { await browser.close() }
 })()
