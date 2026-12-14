@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102951">
+<title>光之迷宫 · MAZE OF LIGHT</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="maze.js"></script>
+<script defer src="art.js"></script>
+<script defer src="render.js"></script><script defer src="game.js"></script>
+</head>
+<body>
+<div id="sky" aria-hidden="true"></div>
+<div id="utilities">
+  <button id="sound" class="round" aria-label="关闭音效"></button>
+  <button id="full" class="round" aria-label="全屏"></button>
+</div>
+<main id="home">
+  <h1 aria-label="光之迷宫 MAZE OF LIGHT"><img src="assets/logo.svg" alt="光之迷宫"><span>MAZE OF LIGHT</span></h1>
+  <p class="tagline">穿越迷宫，寻找光的出口。</p>
+  <section aria-label="选择难度">
+    <h2>选择难度</h2>
+    <div id="choices"></div>
+  </section>
+  <button class="primary" id="start"><i data-icon="rocket"></i>开始冒险</button>
+  <button id="rules"><i data-icon="book"></i>游戏规则</button>
+</main>
+<main id="play" hidden>
+  <header>
+    <button class="round" id="back" aria-label="返回首页"><i data-icon="home"></i></button>
+    <b id="level"></b>
+    <select id="difficulty" aria-label="切换难度"></select>
+    <button class="round" id="pause" aria-label="暂停"><i data-icon="pause"></i></button>
+  </header>
+  <div id="arena">
+    <div id="board">
+      <canvas id="walls"></canvas>
+      <canvas id="ink" aria-label="按住小英雄，沿通道拖到金星"></canvas>
+      <b class="flag">START</b><b class="flag end">GOAL</b>
+    </div>
+  </div>
+  <canvas id="lens" width="240" height="240" aria-hidden="true" hidden></canvas><div class="stats">
+    <span><i data-icon="clock"></i><b id="time">00:00</b></span>
+    <span><i data-icon="steps"></i><b id="steps">0</b>步</span>
+    <span id="stroke"></span>
+  </div>
+  <nav>
+    <button id="undo"><i data-icon="undo"></i>撤销</button>
+    <button id="reset"><i data-icon="reset"></i>重来</button>
+    <button id="hint"><i data-icon="hint"></i>提示</button>
+    <button id="answer"><i data-icon="eye"></i><span>答案</span></button>
+    <button id="shuffle"><i data-icon="shuffle"></i>换一张</button>
+  </nav>
+</main>
+<dialog id="popup"><div id="content"></div></dialog>
+</body></html>
